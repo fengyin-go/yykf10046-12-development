@@ -3,6 +3,75 @@ from __future__ import annotations
 
 from typing import Any
 
+
+def _demo_entity_rows() -> list[dict[str, Any]]:
+    """实体提取的原文样例：同一段正文里有两处同名实体，只有其中一处拿到过查看许可。"""
+    rows: list[dict[str, Any]] = []
+    demo = [
+        {
+            "case_no": "CASE-2086",
+            "body": (
+                "2026年8月12日收到投诉：华辰物流承运的批次在到货后出现受潮，"
+                "投诉人要求华辰物流承担退换货费用，并称已多次联系其客服未获回应。"
+            ),
+            "source": "投诉工单 CASE-2086",
+            "kind": "企业名称",
+            "perm_id": "P-2086-A2",
+            "perm_span": (38, 42),
+            "perm_user": "专员 林岚",
+            "perm_note": "核对承运方名称是否指向同一家承运商，只批准第二处出现的实体；第一处继续遮蔽。",
+            "perm_decided": "2026-09-02 09:10",
+        },
+        {
+            "case_no": "CASE-2087",
+            "body": (
+                "2026年9月1日投诉登记：承运方长霖供应链负责的某批货物在卸货时外包装破损，"
+                "收货方提出货损索赔；次日复核记录显示长霖供应链已提交现场照片与签收单，"
+                "争议集中在破损发生时段。"
+            ),
+            "source": "投诉工单 CASE-2087",
+            "kind": "企业名称",
+            "perm_id": "P-2087-B1",
+            "perm_span": (17, 22),
+            "perm_user": "专员 周澄",
+            "perm_note": "只放行首次出现的那一处，用于确认承运方名称写法。",
+            "perm_decided": "2026-09-03 10:20",
+        },
+    ]
+    for index, spec in enumerate(demo):
+        body = spec["body"]
+        name = "华辰物流" if index == 0 else "长霖供应链"
+        base = 101 + index * 10
+        for ordinal, start in enumerate(
+            [i for i in range(len(body)) if body.startswith(name, i)], start=1
+        ):
+            rows.append({
+                "id": base + ordinal,
+                "status": "待确认",
+                "pending": True,
+                "abnormal": False,
+                "案例编号": spec["case_no"],
+                "实体名称": name,
+                "实体类型": spec["kind"],
+                "出现位置": f"第{ordinal}处 · 字符 {start}-{start + len(name)}",
+                "登记编号": f"ENTI-{spec['case_no'][-4:]}-{ordinal}",
+                "负责人": spec["perm_user"],
+                "附注": "遮蔽内容只用于本实体的归属判断",
+                "原文": body,
+                "原文来源": spec["source"],
+                "实体偏移": [start, start + len(name)],
+                "实体所在正文": body,
+                "许可编号": spec["perm_id"],
+                "许可实体位置": list(spec["perm_span"]),
+                "许可用途编号": spec["case_no"],
+                "许可用途材料": "实体提取记录、来源工单、归因判定说明",
+                "许可批准人": "主管 郑衡",
+                "许可批准时间": spec["perm_decided"],
+                "许可说明": spec["perm_note"],
+            })
+    return rows
+
+
 SEED_ROWS: dict[str, list[dict[str, Any]]] = {
     "case": [{'id': 1,
   'status': '草稿',
@@ -333,7 +402,8 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
   '出现位置': '实体提取样例3',
   '登记编号': 'ENTI-0003',
   '负责人': '实体提取样例3',
-  '附注': '实体提取样例3'}],
+  '附注': '实体提取样例3'},
+ *_demo_entity_rows()],
     "keyword": [{'id': 1,
   'status': '草稿',
   'pending': True,

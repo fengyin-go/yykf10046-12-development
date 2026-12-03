@@ -51,6 +51,15 @@
           <td>{{ row.status }}</td>
           <td class="row-actions">
             <button
+              v-if="meta.key === 'entity'"
+              class="link"
+              type="button"
+              :data-testid="`detail-${row.id}`"
+              @click="openDetail(row)"
+            >
+              可见性回执
+            </button>
+            <button
               v-for="action in meta.actions"
               :key="action"
               class="link"
@@ -69,6 +78,12 @@
         </tr>
       </tbody>
     </table></div>
+
+    <EntityAccessPanel
+      v-if="meta.key === 'entity' && detailRow"
+      :key="detailRow.id"
+      :entry-id="Number(detailRow.id)"
+    />
 
     <div v-if="showCreate" class="modal-backdrop" data-testid="create-modal">
       <form class="modal" @submit.prevent="submitCreate">
@@ -103,6 +118,7 @@ import {
   moduleMeta,
   runAction as applyAction,
 } from '@/api/backend-service'
+import EntityAccessPanel from '@/components/EntityAccessPanel.vue'
 import type { EntryRow } from '@/data/types'
 
 const props = defineProps<{ moduleKey: string }>()
@@ -115,6 +131,7 @@ const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
+const detailRow = ref<EntryRow | null>(null)
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
@@ -142,6 +159,11 @@ async function exportRows() {
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '导出失败'
   }
+}
+
+function openDetail(row: EntryRow) {
+  detailRow.value = row
+  errorMessage.value = ''
 }
 
 function openCreate() {

@@ -19,6 +19,12 @@ class Store:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS modules (name TEXT PRIMARY KEY, records TEXT NOT NULL)"
             )
+            # 实体查看许可台账：许可、读取回执、遮蔽回执快照都按记录独立存放，
+            # 与业务记录同库持久化，重启后仍能判断许可是否仍然生效。
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS entity_access "
+                "(record_id INTEGER PRIMARY KEY, payload TEXT NOT NULL)"
+            )
             db.executemany(
                 "INSERT OR IGNORE INTO modules VALUES (?,?)",
                 [
@@ -62,6 +68,23 @@ class Store:
             return records if module == current else self.read(db, module)
         with closing(self.connect()) as db:
             return self.read(db, module)
+
+    def access(self, record_id):
+        """读取某个实体记录的查看许可台账；没有台账时返回空字典。"""
+        with closing(self.connect()) as db:
+            row = db.execute(
+                "SELECT payload FROM entity_access WHERE record_id=?", (record_id,)
+            ).fetchone()
+        return json.loads(row[0]) if row else {}
+
+    def save_access(self, record_id, payload):
+        """写回查看许可台账。读取回执也在这一步落盘，才能证明后续再次查看被拦截。"""
+        with closing(self.connect()) as db, db:
+            db.execute(
+                "INSERT INTO entity_access (record_id, payload) VALUES (?,?) "
+                "ON CONFLICT(record_id) DO UPDATE SET payload=excluded.payload",
+                (record_id, json.dumps(payload, ensure_ascii=False)),
+            )
 
     def find(self, module, entry_id):
         return next((row for row in self.rows(module) if row["id"] == entry_id), None)

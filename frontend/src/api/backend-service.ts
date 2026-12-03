@@ -1,6 +1,7 @@
 import { request } from './client'
 import { moduleMeta } from '@/data/modules'
 import type { ActionResult, EntryRow, OverviewResult, PageResult } from '@/data/types'
+import type { LateReadCheck, ReadReceipt, VisibilityReceipt } from '@/data/entity-access'
 
 export { moduleMeta }
 
@@ -66,5 +67,74 @@ export async function downloadEntries(
 export async function loadOverview(): Promise<OverviewResult> {
   const response = await request('/api/overview')
   if (!response.ok) throw new Error('运营概览读取失败')
+  return await response.json()
+}
+
+/** 实体可见性回执：只描述哪里可见、为什么遮蔽，不含原文。 */
+export async function loadEntityReceipt(
+  id: number,
+  viewer = '经办人',
+): Promise<VisibilityReceipt> {
+  const query = new URLSearchParams({ viewer })
+  const response = await request(`/api/entity/${id}/receipt?${query}`)
+  if (!response.ok) throw new Error('实体可见性回执读取失败')
+  return await response.json()
+}
+
+/** 读取一处原文；被拦截时返回 403，但仍带可继续使用的遮蔽材料。 */
+export async function readEntityOriginal(
+  id: number,
+  span: [number, number],
+  viewer = '专员',
+  delayMs = 0,
+): Promise<ReadReceipt> {
+  const query = new URLSearchParams({
+    start: String(span[0]),
+    end: String(span[1]),
+    viewer,
+    delay_ms: String(delayMs),
+  })
+  const response = await request(`/api/entity/${id}/original?${query}`)
+  if (!response.ok && response.status !== 403) {
+    throw new Error('原文查看请求被拒绝')
+  }
+  return await response.json()
+}
+
+export async function revokeEntityPermission(
+  id: number,
+  permissionId: string,
+): Promise<ActionResult> {
+  const response = await request(
+    `/api/entity/${id}/permissions/${encodeURIComponent(permissionId)}/revoke`,
+    { method: 'POST', body: JSON.stringify({ permission_id: permissionId }) },
+  )
+  return await response.json()
+}
+
+/** 延迟第二笔读取并在等待窗口内撤许可，核查迟到返回没有带出原文。 */
+export async function runLateReadCheck(
+  id: number,
+  span: [number, number],
+  permissionId: string,
+): Promise<LateReadCheck> {
+  const response = await request(`/api/entity/${id}/late-read-check`, {
+    method: 'POST',
+    body: JSON.stringify({ span, permission_id: permissionId }),
+  })
+  if (!response.ok) throw new Error('迟到读取核查未完成')
+  return await response.json()
+}
+
+/** 凭实体可见性回执登记人工复核结论，结果里保留原文核验状态。 */
+export async function registerReviewFromReceipt(
+  receipt: VisibilityReceipt,
+  predId: string,
+  conclusion: string,
+): Promise<ActionResult> {
+  const response = await request('/api/review/from-receipt', {
+    method: 'POST',
+    body: JSON.stringify({ receipt, pred_id: predId, conclusion }),
+  })
   return await response.json()
 }

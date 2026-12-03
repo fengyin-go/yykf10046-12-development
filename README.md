@@ -74,6 +74,9 @@ npm run dev
 ## 约定
 
 - 全部模块共享`frontend/src/views/WorkbenchView.vue|tsx`和一套资源路由。
+- 实体提取的原文查看走独立许可链路（`backend/app/services/entity_access.py`、
+  `backend/app/routers/entity_access.py`、`frontend/src/components/EntityAccessPanel.vue`）：
+  回执只给遮蔽正文与逐处归因，原文按位置单独读取，每笔返回前重新核对许可。
 - 各模块的校验和状态流转位于对应的服务文件中。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
